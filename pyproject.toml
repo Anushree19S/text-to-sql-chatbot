@@ -1,0 +1,22 @@
+[project]
+name = "text-to-sql-chatbot"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "anu19ss", email = "ianushree19@gmail.com" }
+]
+requires-python = ">=3.9"
+dependencies = [
+    "google-genai>=1.47.0",
+    "pandas>=2.3.3",
+    "python-dotenv>=1.2.1",
+    "streamlit>=1.50.0",
+]
+
+[project.scripts]
+text-to-sql-chatbot = "text_to_sql_chatbot:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
