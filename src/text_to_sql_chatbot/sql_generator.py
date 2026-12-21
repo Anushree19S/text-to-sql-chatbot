@@ -1,9 +1,11 @@
 
 import os
 import re
+import time
 
 from dotenv import load_dotenv
 from google import genai
+from google.genai.errors import APIError
 
 from text_to_sql_chatbot.database import get_schema_description
 
@@ -14,7 +16,6 @@ load_dotenv()
 class SQLGenerator:
 
     def __init__(self):
-
         # Load Gemini API configuration
         api_key = os.getenv("GEMINI_API_KEY")
         self.model = os.getenv("GEMINI_MODEL")
@@ -35,10 +36,7 @@ class SQLGenerator:
         previous_sql=None,
         error_message=None
     ):
-        """
-        Build the prompt containing the database schema,
-        user question and optional SQL correction feedback.
-        """
+        """Build the SQL generation and correction prompt."""
 
         prompt = f"""
 You are an expert SQLite SQL query generator.
@@ -60,9 +58,7 @@ INSTRUCTIONS:
 8. Return only SQL without Markdown code fences.
 """
 
-        # Add error feedback if a previous query failed
         if previous_sql and error_message:
-
             prompt += f"""
 
 YOUR PREVIOUS SQL QUERY:
@@ -81,9 +77,7 @@ CORRECTION INSTRUCTIONS:
         return prompt
 
     def clean_sql(self, response):
-        """
-        Remove Markdown code fences from Gemini's response.
-        """
+        """Remove Markdown code fences from Gemini's response."""
 
         response = response.strip()
 
@@ -98,26 +92,69 @@ CORRECTION INSTRUCTIONS:
 
         return response.strip()
 
+    def generate_with_retry(self, prompt):
+        """Retry temporary Gemini server errors."""
+
+        max_attempts = 3
+
+        # Retry only temporary server errors.
+        # Do not retry quota errors (429).
+        retryable_errors = {500, 502, 503, 504}
+
+        for attempt in range(max_attempts):
+
+            try:
+                print(f"Gemini API request: attempt {attempt + 1}")
+
+                response = self.client.models.generate_content(
+                    model=self.model,
+                    contents=prompt
+                )
+
+                return response
+
+            except APIError as error:
+                error_code = getattr(error, "code", None)
+
+                if error_code == 429:
+                    raise RuntimeError(
+                        "Gemini API quota exceeded. "
+                        "Check your Gemini API usage and try again "
+                        "when your quota resets."
+                    ) from error
+
+                if error_code not in retryable_errors:
+                    raise
+
+                if attempt == max_attempts - 1:
+                    raise
+
+                wait_time = 2 ** (attempt + 1)
+
+                print(
+                    f"Gemini server temporarily unavailable. "
+                    f"Retrying in {wait_time} seconds..."
+                )
+
+                time.sleep(wait_time)
+
+        raise RuntimeError(
+            "Gemini API request failed after all retry attempts."
+        )
+
     def generate_sql(
         self,
         question,
         previous_sql=None,
         error_message=None
     ):
-        """
-        Generate SQL using Gemini.
-
-        Optional previous_sql and error_message arguments
-        allow Gemini to correct a previously failed query.
-        """
+        """Generate SQL and optionally correct a previous query."""
 
         if not question or not question.strip():
             raise ValueError("Question cannot be empty.")
 
-        # Retrieve database schema
         schema = get_schema_description()
 
-        # Build Gemini prompt
         prompt = self.build_prompt(
             question=question,
             schema=schema,
@@ -125,14 +162,9 @@ CORRECTION INSTRUCTIONS:
             error_message=error_message
         )
 
-        # Send request to Gemini
-        response = self.client.models.generate_content(
-            model=self.model,
-            contents=prompt
-        )
+        response = self.generate_with_retry(prompt)
 
         if not response.text:
             raise RuntimeError("Gemini returned an empty response.")
 
-        # Return cleaned SQL
         return self.clean_sql(response.text)
