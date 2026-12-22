@@ -25,9 +25,7 @@ st.set_page_config(
 st.markdown("""
 <style>
 
-/* ================================================
-   MAIN APPLICATION
-================================================ */
+/* MAIN APPLICATION */
 
 .stApp {
     background: #0B1120;
@@ -62,9 +60,7 @@ st.markdown("""
 }
 
 
-/* ================================================
-   MAIN TYPOGRAPHY
-================================================ */
+/* MAIN TYPOGRAPHY */
 
 h1, h2, h3, h4, h5, h6 {
     color: #F8FAFC !important;
@@ -79,9 +75,7 @@ p {
 }
 
 
-/* ================================================
-   SIDEBAR
-================================================ */
+/* SIDEBAR */
 
 [data-testid="stSidebar"] {
     background: #101827;
@@ -114,9 +108,7 @@ p {
 }
 
 
-/* ================================================
-   WELCOME SECTION
-================================================ */
+/* WELCOME SECTION */
 
 .welcome {
     margin: 36px auto 24px;
@@ -148,9 +140,7 @@ p {
 }
 
 
-/* ================================================
-   SECTION LABELS
-================================================ */
+/* SECTION LABELS */
 
 .section-label {
     color: #94A3B8;
@@ -161,9 +151,7 @@ p {
 }
 
 
-/* ================================================
-   DATABASE EXPLORER
-================================================ */
+/* DATABASE EXPLORER */
 
 .table-item {
     background: #172338;
@@ -176,9 +164,7 @@ p {
 }
 
 
-/* ================================================
-   SUGGESTION BUTTONS
-================================================ */
+/* SUGGESTION BUTTONS */
 
 .stButton > button[kind="secondary"] {
     background: linear-gradient(145deg, #172338, #131F32);
@@ -206,9 +192,7 @@ p {
 }
 
 
-/* ================================================
-   PRIMARY BUTTONS
-================================================ */
+/* PRIMARY BUTTONS */
 
 .stButton > button[kind="primary"] {
     background: #1D4ED8;
@@ -226,10 +210,7 @@ p {
 }
 
 
-/* ================================================
-   SUCCESS ALERT
-   Dark green background + light green text
-================================================ */
+/* SUCCESS ALERT */
 
 [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) {
     background: #123524 !important;
@@ -243,10 +224,7 @@ p {
 }
 
 
-/* ================================================
-   ERROR ALERT
-   Dark red background + light red text
-================================================ */
+/* ERROR ALERT */
 
 [data-testid="stAlert"]:has([data-testid="stAlertContentError"]) {
     background: #3B1518 !important;
@@ -260,9 +238,7 @@ p {
 }
 
 
-/* ================================================
-   INFO ALERT
-================================================ */
+/* INFO ALERT */
 
 [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) {
     background: #172C46 !important;
@@ -276,9 +252,7 @@ p {
 }
 
 
-/* ================================================
-   CHAT MESSAGES
-================================================ */
+/* CHAT MESSAGES */
 
 [data-testid="stChatMessage"] {
     background: #131F32;
@@ -293,9 +267,7 @@ p {
 }
 
 
-/* ================================================
-   CHAT INPUT
-================================================ */
+/* CHAT INPUT */
 
 [data-testid="stChatInput"] {
     border: 1px solid #344966;
@@ -321,9 +293,6 @@ p {
     opacity: 1 !important;
 }
 
-
-/* Chat send button */
-
 [data-testid="stChatInput"] button {
     background: #2563EB !important;
     border-radius: 9px !important;
@@ -335,9 +304,7 @@ p {
 }
 
 
-/* ================================================
-   SQL VIEWER
-================================================ */
+/* SQL VIEWER */
 
 [data-testid="stCode"] {
     border: 1px solid #344966;
@@ -345,9 +312,7 @@ p {
 }
 
 
-/* ================================================
-   RESULTS TABLE
-================================================ */
+/* RESULTS TABLE */
 
 [data-testid="stDataFrame"] {
     border: 1px solid #293B56;
@@ -356,9 +321,7 @@ p {
 }
 
 
-/* ================================================
-   EXPANDERS
-================================================ */
+/* EXPANDERS */
 
 [data-testid="stExpander"] {
     background: #111C2E;
@@ -371,18 +334,14 @@ p {
 }
 
 
-/* ================================================
-   DIVIDERS
-================================================ */
+/* DIVIDERS */
 
 hr {
     border-color: #26364D;
 }
 
 
-/* ================================================
-   HIDE STREAMLIT BRANDING
-================================================ */
+/* HIDE STREAMLIT BRANDING */
 
 #MainMenu {
     visibility: hidden;
@@ -425,8 +384,6 @@ except Exception:
 # ==================================================
 
 with st.sidebar:
-
-    # Brand
 
     st.markdown("""
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:25px;">
@@ -491,6 +448,7 @@ with st.sidebar:
     ):
 
         st.session_state.messages = []
+        st.session_state.chatbot = None
         st.rerun()
 
     st.markdown("---")
@@ -594,8 +552,6 @@ question = suggested_question or typed_question
 
 if question:
 
-    # Store user question
-
     st.session_state.messages.append({
         "role": "user",
         "content": question
@@ -604,70 +560,131 @@ if question:
     with st.chat_message("user"):
         st.markdown(question)
 
-
-    # Assistant response
-
     with st.chat_message("assistant"):
 
         try:
-
-            # Initialize chatbot when first required
 
             if st.session_state.chatbot is None:
 
                 with st.spinner("Initializing AI assistant..."):
                     st.session_state.chatbot = TextToSQLChatbot()
 
+            # Pass previous conversation messages to the chatbot.
+            # The current question is passed separately.
 
-            # Process the question
+            conversation_history = st.session_state.messages[:-1]
 
-            with st.spinner(
-                "Understanding your question and querying data..."
-            ):
+            with st.spinner("Thinking..."):
 
-                response = st.session_state.chatbot.ask(question)
+                response = st.session_state.chatbot.ask(
+                    question,
+                    conversation_history=conversation_history
+                )
 
+            answer = response.get("message")
+            results = response.get("results") or []
+            intent = response.get("intent")
+            error_type = response.get("error_type")
+            sql = response.get("sql")
 
-            if response["message"]:
+            # ------------------------------------------
+            # ACTUAL ERRORS
+            # ------------------------------------------
 
-                answer = response["message"]
+            if error_type and error_type != "conversation_api_error":
+
+                answer = answer or (
+                    "Something went wrong. Please try again."
+                )
+
                 st.error(answer)
+
+            # ------------------------------------------
+            # DATABASE QUERY WITH RECORDS
+            # ------------------------------------------
+
+            elif intent == "DATABASE_QUERY" and sql and results:
+
+                answer = (
+                    "Your query was executed successfully. "
+                    "Here are the matching records."
+                )
+
+                st.success(answer)
+
+                result_df = pd.DataFrame(results)
+
+                st.markdown("#### Query Results")
+
+                st.dataframe(
+                    result_df,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                st.caption(
+                    f"{len(result_df)} records returned"
+                )
+
+            # ------------------------------------------
+            # DATABASE QUERY WITHOUT RECORDS
+            # ------------------------------------------
+
+            elif intent == "DATABASE_QUERY" and sql and not results:
+
+                answer = (
+                    "No matching records were found for your request. "
+                    "There may be no data available for the selected "
+                    "date range or filters. You can try a different "
+                    "date range or adjust your filters."
+                )
+
+                st.info(answer)
+
+            # ------------------------------------------
+            # DATABASE QUESTION NOT ANSWERED
+            # ------------------------------------------
+
+            elif intent == "DATABASE_QUERY":
+
+                answer = answer or (
+                    "I couldn't answer that using the available "
+                    "database information. Try changing your question."
+                )
+
+                st.info(answer)
+
+            # ------------------------------------------
+            # CONVERSATIONAL RESPONSE
+            # ------------------------------------------
 
             else:
 
-                answer = "Your query was executed successfully."
-                st.success(answer)
+                answer = answer or (
+                    "How can I help you explore the database?"
+                )
 
-                if response["results"]:
+                st.markdown(answer)
 
-                    result_df = pd.DataFrame(response["results"])
-
-                    st.markdown("#### Query Results")
-
-                    st.dataframe(
-                        result_df,
-                        use_container_width=True,
-                        hide_index=True
-                    )
+                if error_type == "conversation_api_error":
 
                     st.caption(
-                        f"{len(result_df)} records returned"
+                        "The conversational model was unavailable, "
+                        "so I used a fallback response."
                     )
 
-                else:
-
-                    st.info("The query returned no records.")
-
-
-            # Save assistant response
+            # ------------------------------------------
+            # SAVE ASSISTANT RESPONSE
+            # ------------------------------------------
 
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": answer,
-                "sql": response.get("sql"),
-                "results": response.get("results", [])
+                "sql": sql,
+                "results": results,
+                "intent": intent,
+                "error_type": error_type
             })
-
 
         except Exception as error:
 
@@ -683,5 +700,7 @@ if question:
                 "role": "assistant",
                 "content": answer,
                 "sql": None,
-                "results": []
+                "results": [],
+                "intent": "ERROR",
+                "error_type": "application_error"
             })
