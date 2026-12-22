@@ -25,11 +25,13 @@ st.set_page_config(
 st.markdown("""
 <style>
 
-/* Main application */
+/* ================================================
+   MAIN APPLICATION
+================================================ */
 
 .stApp {
     background: #0B1120;
-    color: #E5E7EB;
+    color: #E2E8F0;
 }
 
 [data-testid="stAppViewContainer"] {
@@ -59,13 +61,27 @@ st.markdown("""
     max-width: 980px;
 }
 
-.block-container h2 {
-    font-size: 26px !important;
-    margin-bottom: 0.25rem;
+
+/* ================================================
+   MAIN TYPOGRAPHY
+================================================ */
+
+h1, h2, h3, h4, h5, h6 {
+    color: #F8FAFC !important;
+}
+
+p {
+    color: #CBD5E1;
+}
+
+[data-testid="stCaptionContainer"] {
+    color: #94A3B8 !important;
 }
 
 
-/* Sidebar */
+/* ================================================
+   SIDEBAR
+================================================ */
 
 [data-testid="stSidebar"] {
     background: #101827;
@@ -76,21 +92,31 @@ st.markdown("""
     padding-top: 1.8rem;
 }
 
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] label {
-    color: #CBD5E1;
-}
-
-
-/* Typography */
-
-h1, h2, h3 {
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] h4,
+[data-testid="stSidebar"] h5,
+[data-testid="stSidebar"] h6 {
     color: #F8FAFC !important;
 }
 
-p {
+[data-testid="stSidebar"] p {
     color: #CBD5E1;
 }
+
+[data-testid="stSidebar"] label {
+    color: #CBD5E1 !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+    color: #94A3B8 !important;
+}
+
+
+/* ================================================
+   WELCOME SECTION
+================================================ */
 
 .welcome {
     margin: 36px auto 24px;
@@ -115,14 +141,16 @@ p {
 }
 
 .welcome-description {
-    color: #B7C5D8;
+    color: #CBD5E1;
     font-size: 14px;
     line-height: 1.8;
     margin: 12px auto 0;
 }
 
 
-/* Section labels */
+/* ================================================
+   SECTION LABELS
+================================================ */
 
 .section-label {
     color: #94A3B8;
@@ -133,7 +161,9 @@ p {
 }
 
 
-/* Database explorer */
+/* ================================================
+   DATABASE EXPLORER
+================================================ */
 
 .table-item {
     background: #172338;
@@ -141,18 +171,20 @@ p {
     border-radius: 9px;
     padding: 11px 13px;
     margin: 7px 0;
-    color: #DCE7F5;
+    color: #F1F5F9;
     font-size: 13px;
 }
 
 
-/* Suggestion buttons */
+/* ================================================
+   SUGGESTION BUTTONS
+================================================ */
 
 .stButton > button[kind="secondary"] {
     background: linear-gradient(145deg, #172338, #131F32);
     border: 1px solid #293B56;
     border-radius: 12px;
-    color: #DCE7F5;
+    color: #F1F5F9;
     min-height: 76px;
     height: auto;
     padding: 14px 16px;
@@ -169,12 +201,18 @@ p {
     color: #FFFFFF;
 }
 
+.stButton > button[kind="secondary"] p {
+    color: #F1F5F9 !important;
+}
 
-/* Primary buttons */
+
+/* ================================================
+   PRIMARY BUTTONS
+================================================ */
 
 .stButton > button[kind="primary"] {
     background: #1D4ED8;
-    color: white;
+    color: #FFFFFF;
     border: 1px solid #3B82F6;
     border-radius: 9px;
     padding: 9px 14px;
@@ -184,11 +222,63 @@ p {
 .stButton > button[kind="primary"]:hover {
     background: #2563EB;
     border-color: #60A5FA;
-    color: white;
+    color: #FFFFFF;
 }
 
 
-/* Chat messages */
+/* ================================================
+   SUCCESS ALERT
+   Dark green background + light green text
+================================================ */
+
+[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) {
+    background: #123524 !important;
+    border: 1px solid #26734D !important;
+    border-radius: 12px;
+}
+
+[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) p,
+[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) span {
+    color: #BBF7D0 !important;
+}
+
+
+/* ================================================
+   ERROR ALERT
+   Dark red background + light red text
+================================================ */
+
+[data-testid="stAlert"]:has([data-testid="stAlertContentError"]) {
+    background: #3B1518 !important;
+    border: 1px solid #7F3038 !important;
+    border-radius: 12px;
+}
+
+[data-testid="stAlert"]:has([data-testid="stAlertContentError"]) p,
+[data-testid="stAlert"]:has([data-testid="stAlertContentError"]) span {
+    color: #FECACA !important;
+}
+
+
+/* ================================================
+   INFO ALERT
+================================================ */
+
+[data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) {
+    background: #172C46 !important;
+    border: 1px solid #31577E !important;
+    border-radius: 12px;
+}
+
+[data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) p,
+[data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) span {
+    color: #BFDBFE !important;
+}
+
+
+/* ================================================
+   CHAT MESSAGES
+================================================ */
 
 [data-testid="stChatMessage"] {
     background: #131F32;
@@ -198,8 +288,14 @@ p {
     margin-bottom: 12px;
 }
 
+[data-testid="stChatMessage"] p {
+    color: #E2E8F0;
+}
 
-/* Chat input */
+
+/* ================================================
+   CHAT INPUT
+================================================ */
 
 [data-testid="stChatInput"] {
     border: 1px solid #344966;
@@ -213,12 +309,35 @@ p {
 }
 
 [data-testid="stChatInput"] textarea {
-    background: transparent;
-    color: #F8FAFC;
+    background: transparent !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    caret-color: #60A5FA;
+}
+
+[data-testid="stChatInput"] textarea::placeholder {
+    color: #94A3B8 !important;
+    -webkit-text-fill-color: #94A3B8 !important;
+    opacity: 1 !important;
 }
 
 
-/* SQL viewer */
+/* Chat send button */
+
+[data-testid="stChatInput"] button {
+    background: #2563EB !important;
+    border-radius: 9px !important;
+}
+
+[data-testid="stChatInput"] button svg {
+    color: #FFFFFF !important;
+    stroke: #FFFFFF !important;
+}
+
+
+/* ================================================
+   SQL VIEWER
+================================================ */
 
 [data-testid="stCode"] {
     border: 1px solid #344966;
@@ -226,7 +345,9 @@ p {
 }
 
 
-/* Results table */
+/* ================================================
+   RESULTS TABLE
+================================================ */
 
 [data-testid="stDataFrame"] {
     border: 1px solid #293B56;
@@ -235,7 +356,9 @@ p {
 }
 
 
-/* Expanders */
+/* ================================================
+   EXPANDERS
+================================================ */
 
 [data-testid="stExpander"] {
     background: #111C2E;
@@ -243,15 +366,23 @@ p {
     border-radius: 10px;
 }
 
+[data-testid="stExpander"] summary {
+    color: #F8FAFC !important;
+}
 
-/* Dividers */
+
+/* ================================================
+   DIVIDERS
+================================================ */
 
 hr {
     border-color: #26364D;
 }
 
 
-/* Hide default Streamlit branding */
+/* ================================================
+   HIDE STREAMLIT BRANDING
+================================================ */
 
 #MainMenu {
     visibility: hidden;
@@ -365,8 +496,8 @@ with st.sidebar:
     st.markdown("---")
 
     st.markdown("""
-    <div style="color:#64748B;font-size:11px;line-height:1.8;">
-        <div style="color:#94A3B8;font-weight:700;">
+    <div style="color:#CBD5E1;font-size:11px;line-height:1.8;">
+        <div style="color:#F8FAFC;font-weight:700;">
             YOUR WORKSPACE
         </div>
         Natural Language → SQL<br>
@@ -458,7 +589,6 @@ typed_question = st.chat_input(
     "Ask anything about your database..."
 )
 
-# A clicked suggestion takes priority over typed input.
 question = suggested_question or typed_question
 
 
@@ -472,7 +602,6 @@ if question:
     })
 
     with st.chat_message("user"):
-
         st.markdown(question)
 
 
@@ -487,7 +616,6 @@ if question:
             if st.session_state.chatbot is None:
 
                 with st.spinner("Initializing AI assistant..."):
-
                     st.session_state.chatbot = TextToSQLChatbot()
 
 
@@ -503,17 +631,12 @@ if question:
             if response["message"]:
 
                 answer = response["message"]
-
                 st.error(answer)
-
 
             else:
 
                 answer = "Your query was executed successfully."
-
                 st.success(answer)
-
-                # Query results
 
                 if response["results"]:
 
@@ -554,7 +677,6 @@ if question:
             )
 
             st.error(answer)
-
             st.caption(str(error))
 
             st.session_state.messages.append({

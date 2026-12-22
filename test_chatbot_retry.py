@@ -1,15 +1,14 @@
 
+from unittest.mock import Mock
+
 from text_to_sql_chatbot.chatbot import TextToSQLChatbot
 
 
 def main():
 
-    chatbot = TextToSQLChatbot()
-
-    # Track how many times SQL generation is called
     generation_count = 0
 
-    # Simulate Gemini's initial response and correction
+    # Simulate Groq's initial response and correction
     def mock_generate_sql(
         question,
         previous_sql=None,
@@ -46,8 +45,10 @@ def main():
         LIMIT 5;
         """
 
-    # Replace Gemini generation temporarily with our test function
+    chatbot = TextToSQLChatbot.__new__(TextToSQLChatbot)
+    chatbot.generator = Mock()
     chatbot.generator.generate_sql = mock_generate_sql
+    chatbot.max_retries = 1
 
     question = "Show me the top 5 customers by total spending."
 

@@ -1,5 +1,5 @@
 
-from google.genai.errors import APIError
+from openai import APIConnectionError, APIError, APITimeoutError, RateLimitError
 
 from text_to_sql_chatbot.sql_generator import SQLGenerator
 from text_to_sql_chatbot.sql_executor import execute_sql
@@ -11,34 +11,50 @@ class TextToSQLChatbot:
         self.generator = SQLGenerator()
         self.max_retries = 1
 
+    @staticmethod
+    def _api_error_response(
+        question: str,
+        error: APIError,
+        sql: str | None = None,
+        retry_attempted: bool = False
+    ) -> dict:
+        if isinstance(error, RateLimitError):
+            message = "The Groq API rate limit was reached. Please try again shortly."
+            error_type = "rate_limit_error"
+        elif isinstance(error, APITimeoutError):
+            message = "The request to Groq timed out. Please try again."
+            error_type = "timeout_error"
+        elif isinstance(error, APIConnectionError):
+            message = "Could not connect to the Groq API. Please try again."
+            error_type = "connection_error"
+        else:
+            message = "The Groq API request failed. Please try again later."
+            error_type = "api_error"
+
+        return {
+            "question": question,
+            "sql": sql,
+            "results": [],
+            "message": message,
+            "retry_attempted": retry_attempted,
+            "error_type": error_type
+        }
+
     def ask(self, question: str) -> dict:
         """
         Generate SQL, execute it and retry once if execution fails.
-        Handle Gemini API errors without crashing the chatbot.
+        Handle Groq API errors without crashing the chatbot.
         """
 
         if not question or not question.strip():
             raise ValueError("Question cannot be empty.")
 
-        # Step 1: Generate the initial SQL query
         try:
             sql_query = self.generator.generate_sql(question)
 
         except APIError as error:
-            return {
-                "question": question,
-                "sql": None,
-                "results": [],
-                "message": (
-                    "Gemini API is temporarily unavailable. "
-                    "Please try again later. "
-                    f"Details: {error}"
-                ),
-                "retry_attempted": False,
-                "error_type": "api_error"
-            }
+            return self._api_error_response(question, error)
 
-        # Step 2: Check if the question can be answered
         if sql_query.strip().upper() == "CANNOT_ANSWER":
             return {
                 "question": question,
@@ -52,7 +68,6 @@ class TextToSQLChatbot:
                 "error_type": None
             }
 
-        # Step 3: Attempt SQL execution
         for attempt in range(self.max_retries + 1):
 
             try:
@@ -69,7 +84,6 @@ class TextToSQLChatbot:
 
             except (ValueError, RuntimeError) as error:
 
-                # No more SQL correction attempts available
                 if attempt >= self.max_retries:
                     return {
                         "question": question,
@@ -80,7 +94,6 @@ class TextToSQLChatbot:
                         "error_type": "sql_error"
                     }
 
-                # Step 4: Ask Gemini to correct the failed SQL
                 try:
                     corrected_sql = self.generator.generate_sql(
                         question=question,
@@ -89,22 +102,15 @@ class TextToSQLChatbot:
                     )
 
                 except APIError as api_error:
-                    return {
-                        "question": question,
-                        "sql": sql_query,
-                        "results": [],
-                        "message": (
-                            "Gemini API became unavailable while "
-                            "correcting the SQL. Please try again later. "
-                            f"Details: {api_error}"
-                        ),
-                        "retry_attempted": True,
-                        "error_type": "api_error"
-                    }
+                    return self._api_error_response(
+                        question,
+                        api_error,
+                        sql=sql_query,
+                        retry_attempted=True
+                    )
 
                 sql_query = corrected_sql
 
-                # Step 5: Check whether Gemini can answer
                 if sql_query.strip().upper() == "CANNOT_ANSWER":
                     return {
                         "question": question,

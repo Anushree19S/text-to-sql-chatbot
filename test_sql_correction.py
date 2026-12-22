@@ -19,7 +19,7 @@ def main():
     print(incorrect_sql)
 
     try:
-        # Ask Gemini to correct the incorrect SQL
+        # Ask the model to correct the incorrect SQL
         corrected_sql = chatbot.generator.generate_sql(
             question=question,
             previous_sql=incorrect_sql,

@@ -4,8 +4,13 @@ import re
 import time
 
 from dotenv import load_dotenv
-from google import genai
-from google.genai.errors import APIError
+from openai import (
+    APIConnectionError,
+    APIStatusError,
+    APITimeoutError,
+    OpenAI,
+    RateLimitError,
+)
 
 from text_to_sql_chatbot.database import get_schema_description
 
@@ -16,18 +21,20 @@ load_dotenv()
 class SQLGenerator:
 
     def __init__(self):
-        # Load Gemini API configuration
-        api_key = os.getenv("GEMINI_API_KEY")
-        self.model = os.getenv("GEMINI_MODEL")
+        api_key = os.getenv("GROQ_API_KEY")
+        self.model = os.getenv("GROQ_MODEL")
 
         if not api_key:
-            raise ValueError("Gemini API key is missing!")
+            raise ValueError("Groq API key is missing!")
 
         if not self.model:
-            raise ValueError("Gemini model is missing!")
+            raise ValueError("Groq model is missing!")
 
-        # Initialize Gemini client
-        self.client = genai.Client(api_key=api_key)
+        self.client = OpenAI(
+            api_key=api_key,
+            base_url="https://api.groq.com/openai/v1",
+            max_retries=0,
+        )
 
     def build_prompt(
         self,
@@ -77,7 +84,7 @@ CORRECTION INSTRUCTIONS:
         return prompt
 
     def clean_sql(self, response):
-        """Remove Markdown code fences from Gemini's response."""
+        """Remove Markdown code fences from a model response."""
 
         response = response.strip()
 
@@ -93,54 +100,46 @@ CORRECTION INSTRUCTIONS:
         return response.strip()
 
     def generate_with_retry(self, prompt):
-        """Retry temporary Gemini server errors."""
+        """Retry temporary Groq connection, timeout, and server errors."""
 
         max_attempts = 3
 
-        # Retry only temporary server errors.
-        # Do not retry quota errors (429).
-        retryable_errors = {500, 502, 503, 504}
+        retryable_status_codes = {500, 502, 503, 504}
 
         for attempt in range(max_attempts):
 
             try:
-                print(f"Gemini API request: attempt {attempt + 1}")
+                print(f"Groq API request: attempt {attempt + 1}")
 
-                response = self.client.models.generate_content(
+                response = self.client.chat.completions.create(
                     model=self.model,
-                    contents=prompt
+                    messages=[{"role": "user", "content": prompt}],
                 )
 
                 return response
 
-            except APIError as error:
-                error_code = getattr(error, "code", None)
+            except RateLimitError:
+                raise
 
-                if error_code == 429:
-                    raise RuntimeError(
-                        "Gemini API quota exceeded. "
-                        "Check your Gemini API usage and try again "
-                        "when your quota resets."
-                    ) from error
-
-                if error_code not in retryable_errors:
-                    raise
-
+            except (APITimeoutError, APIConnectionError):
                 if attempt == max_attempts - 1:
                     raise
 
-                wait_time = 2 ** (attempt + 1)
+            except APIStatusError as error:
+                if (
+                    error.status_code not in retryable_status_codes
+                    or attempt == max_attempts - 1
+                ):
+                    raise
 
-                print(
-                    f"Gemini server temporarily unavailable. "
-                    f"Retrying in {wait_time} seconds..."
-                )
+            wait_time = 2 ** (attempt + 1)
+            print(
+                f"Groq request temporarily failed. "
+                f"Retrying in {wait_time} seconds..."
+            )
+            time.sleep(wait_time)
 
-                time.sleep(wait_time)
-
-        raise RuntimeError(
-            "Gemini API request failed after all retry attempts."
-        )
+        raise RuntimeError("Groq API request failed after all retry attempts.")
 
     def generate_sql(
         self,
@@ -163,8 +162,9 @@ CORRECTION INSTRUCTIONS:
         )
 
         response = self.generate_with_retry(prompt)
+        generated_sql = response.choices[0].message.content
 
-        if not response.text:
-            raise RuntimeError("Gemini returned an empty response.")
+        if not generated_sql:
+            raise RuntimeError("Groq returned an empty response.")
 
-        return self.clean_sql(response.text)
+        return self.clean_sql(generated_sql)
