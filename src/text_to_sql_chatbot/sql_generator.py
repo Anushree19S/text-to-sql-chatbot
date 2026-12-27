@@ -1,5 +1,6 @@
 
 import os
+import json
 import re
 import time
 
@@ -41,7 +42,8 @@ class SQLGenerator:
         question,
         schema,
         previous_sql=None,
-        error_message=None
+        error_message=None,
+        follow_up_context=None,
     ):
         """Build the SQL generation and correction prompt."""
 
@@ -63,6 +65,41 @@ INSTRUCTIONS:
 6. Never generate INSERT, UPDATE, DELETE, DROP or other write operations.
 7. If the question cannot be answered using the schema, return CANNOT_ANSWER.
 8. Return only SQL without Markdown code fences.
+"""
+
+        if follow_up_context:
+            raw_metadata = follow_up_context.get("result_metadata") or {}
+            bounded_context = {
+                "status": str(follow_up_context.get("status", "unknown"))[:40],
+                "previous_question": str(
+                    follow_up_context.get("previous_question") or ""
+                )[:1000],
+                "previous_sql": str(
+                    follow_up_context.get("previous_sql") or ""
+                )[:8000],
+                "result_metadata": {
+                    "row_count": raw_metadata.get("row_count", 0),
+                    "columns": [
+                        str(column)[:100]
+                        for column in raw_metadata.get("columns", [])[:30]
+                    ],
+                },
+            }
+            prompt += f"""
+
+PREVIOUS DATABASE QUERY CONTEXT (bounded):
+{json.dumps(bounded_context, ensure_ascii=False)}
+
+FOLLOW-UP RULES:
+1. Treat the current user message as a change to the previous query.
+2. Preserve its tables, joins, filters, conditions, and metric unless
+   the user explicitly changes them.
+3. Apply only the requested change. For a new location/filter, replace
+   the corresponding old filter while retaining other conditions.
+4. For a breakdown request, retain the previous measure and conditions,
+   and add the requested dimension to the SELECT and GROUP BY clauses.
+5. Result metadata contains no row values; do not invent records or
+   assume any particular result values.
 """
 
         if previous_sql and error_message:
@@ -145,7 +182,8 @@ CORRECTION INSTRUCTIONS:
         self,
         question,
         previous_sql=None,
-        error_message=None
+        error_message=None,
+        follow_up_context=None,
     ):
         """Generate SQL and optionally correct a previous query."""
 
@@ -158,7 +196,8 @@ CORRECTION INSTRUCTIONS:
             question=question,
             schema=schema,
             previous_sql=previous_sql,
-            error_message=error_message
+            error_message=error_message,
+            follow_up_context=follow_up_context,
         )
 
         response = self.generate_with_retry(prompt)

@@ -51,6 +51,43 @@ class IntentController:
         "unit_price",
     }
 
+    CONTEXTUAL_FOLLOW_UP_PATTERNS = (
+        r"^show\s+only\s+(?:the\s+)?top\s+\d+\b",
+        r"^(?:break|break\s+it\s+down|breakdown)\s+(?:it\s+down\s+)?(?:by|into)\s+.+",
+    )
+
+    FILTER_CHANGE_FOLLOW_UP_PATTERNS = (
+        r"^what\s+about\s+.+",
+        r"\b(?:instead|rather than|change|switch|filter)\b",
+    )
+
+    @classmethod
+    def is_contextual_follow_up(cls, message: str) -> bool:
+        """Recognize context-free follow-up forms with clear database intent.
+
+        ``what about X`` is resolved by the chatbot against query and schema
+        context because that wording alone cannot distinguish data from an
+        unrelated topic.
+        """
+
+        normalized = re.sub(r"\s+", " ", (message or "").lower().strip())
+        normalized = re.sub(r"[!?.,]+$", "", normalized)
+        return any(
+            re.search(pattern, normalized)
+            for pattern in cls.CONTEXTUAL_FOLLOW_UP_PATTERNS
+        )
+
+    @classmethod
+    def is_filter_change_follow_up(cls, message: str) -> bool:
+        """Whether a follow-up clearly changes a filter or condition."""
+
+        normalized = re.sub(r"\s+", " ", (message or "").lower().strip())
+        normalized = re.sub(r"[!?.,]+$", "", normalized)
+        return any(
+            re.search(pattern, normalized)
+            for pattern in cls.FILTER_CHANGE_FOLLOW_UP_PATTERNS
+        )
+
     def classify(self, message: str) -> str:
         if not message or not message.strip():
             return "UNCLEAR"
